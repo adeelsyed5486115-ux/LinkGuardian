@@ -1,0 +1,14 @@
+streamlit
+fastapi
+uvicorn[standard]
+scikit-learn
+pandas
+numpy
+ucimlrepo
+joblib
+plotly
+sqlalchemy
+pydantic
+httpx
+pytest
+python-dotenv
