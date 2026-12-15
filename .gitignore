@@ -1,7 +1,13 @@
 .venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .env
 .pytest_cache/
 .vscode/
 .DS_Store
+data/raw/
+data/processed/
+models/best_model_candidate.joblib
+*.log
+LinkGuardian/
+LinkGuardian/
