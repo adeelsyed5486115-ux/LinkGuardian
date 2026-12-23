@@ -27,8 +27,8 @@ def check_api_health():
         }
 
     except Exception as error:
-        print("Model Loading Error:", error)
-        return None
+        print("MODEL LOADING ERROR:", repr(error))
+        raise RuntimeError(f"Model loading failed: {error}") from error
 
 
 def validate_url(url):
