@@ -10,6 +10,15 @@ import joblib
 # Project root
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
+import os
+
+print("CURRENT DIRECTORY:", os.getcwd())
+print("PROJECT ROOT:", PROJECT_ROOT)
+print("ROOT EXISTS:", PROJECT_ROOT.exists())
+print("ML ENGINE EXISTS:", (PROJECT_ROOT / "ml_engine").exists())
+print("ML INIT EXISTS:", (PROJECT_ROOT / "ml_engine" / "__init__.py").exists())
+print("PYTHON PATH:", sys.path)
+
 # Make ml_engine accessible to Python
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
