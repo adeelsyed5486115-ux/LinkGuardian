@@ -1,98 +1,79 @@
 
 from pathlib import Path
+from functools import lru_cache
+from urllib.parse import urlsplit
 
 import joblib
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field, field_validator
 
+
+# Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = PROJECT_ROOT / "models" / "best_model.joblib"
 
-app = FastAPI(
-    title="Link Guardian API",
-    description="AI-Based Phishing URL Detection API",
-    version="1.0.0"
-)
 
-try:
-    model = joblib.load(MODEL_PATH)
-    print("ML Model loaded successfully!")
-except Exception as error:
-    model = None
-    print(f"Model loading failed: {error}")
+@lru_cache(maxsize=1)
+def load_model():
+    """Load the production ML model once."""
+    return joblib.load(MODEL_PATH)
 
-class URLRequest(BaseModel):
 
-    url: str
-
-    @field_validator("url")
-    @classmethod
-    def validate_url(cls, value):
-
-        value = value.strip()
-
-        if not value:
-            raise ValueError("URL cannot be empty.")
-
-        if not value.startswith(("http://", "https://")):
-            value = "https://" + value
-
-        if len(value) > 2048:
-            raise ValueError("URL is too long.")
-
-        from urllib.parse import urlsplit
-
-        try:
-            parsed = urlsplit(value)
-
-            if (
-                parsed.scheme not in ("http", "https")
-                or not parsed.hostname
-                or "." not in parsed.hostname
-            ):
-                raise ValueError("Please provide a valid website URL.")
-
-        except ValueError:
-            raise ValueError("Please provide a valid website URL.")
-
-        return value
-
-class PredictionResponse(BaseModel):
-
-    url: str
-    prediction: str
-    confidence: float = Field(ge=0, le=1)
-    risk_level: str
-
-@app.get("/")
-def home():
-
-    return {
-        "message": "Welcome to Link Guardian API",
-        "status": "running"
-    }
-
-@app.get("/health")
-def health_check():
-
-    return {
-        "status": "healthy",
-        "application": "Link Guardian",
-        "model_loaded": model is not None
-    }
-
-@app.post("/predict", response_model=PredictionResponse)
-def predict_url(request: URLRequest):
-
-    if model is None:
-        raise HTTPException(
-            status_code=503,
-            detail="ML model is not available."
-        )
-
-    url = request.url
+def check_api_health():
+    """Check whether the ML model is available."""
 
     try:
+        model = load_model()
+
+        if model is not None:
+            return {
+                "status": "healthy",
+                "application": "Link Guardian",
+                "model_loaded": True
+            }
+
+        return None
+
+    except Exception as error:
+        print("Model Loading Error:", error)
+        return None
+
+
+def validate_url(url):
+    """Apply the same URL validation as the FastAPI backend."""
+
+    url = url.strip()
+
+    if not url:
+        raise ValueError("URL cannot be empty.")
+
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+
+    if len(url) > 2048:
+        raise ValueError("URL is too long.")
+
+    try:
+        parsed = urlsplit(url)
+
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or "." not in parsed.hostname
+        ):
+            raise ValueError("Please provide a valid website URL.")
+
+    except ValueError:
+        raise ValueError("Please provide a valid website URL.")
+
+    return url
+
+
+def scan_url(url):
+    """Predict whether a URL is phishing or legitimate."""
+
+    try:
+        model = load_model()
+
+        url = validate_url(url)
 
         prediction = int(model.predict([url])[0])
 
@@ -107,16 +88,16 @@ def predict_url(request: URLRequest):
             result = "Legitimate"
             risk_level = "Low"
 
-        return PredictionResponse(
-            url=url,
-            prediction=result,
-            confidence=round(confidence, 4),
-            risk_level=risk_level
-        )
+        return {
+            "url": url,
+            "prediction": result,
+            "confidence": round(confidence, 4),
+            "risk_level": risk_level
+        }
 
     except Exception as error:
+        print("URL Scan Error:", error)
 
-        raise HTTPException(
-            status_code=500,
-            detail=f"Prediction failed: {str(error)}"
-        )
+        return {
+            "error": str(error)
+        }
